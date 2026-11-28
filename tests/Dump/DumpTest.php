@@ -251,4 +251,29 @@ final class DumpTest extends LookupCase
         self::assertSame('0644', substr(sprintf('%o', fileperms($this->out . '/spa/en.json')), -4));
         self::assertSame('0755', substr(sprintf('%o', fileperms($this->out . '/spa')), -4));
     }
+
+    public function testALinkInTheOutputFolderIsNotFollowed(): void
+    {
+        $this->installed($this->spa(), ['bundle' => 'spa']);
+        mkdir($this->out, 0755, true);
+        mkdir($this->root . '/elsewhere', 0755, true);
+        symlink($this->root . '/elsewhere', $this->out . '/spa');
+        $result = $this->dump(['spa']);
+
+        self::assertSame(DumpResult::FAILED, $result->status);
+        self::assertSame([], array_values(array_diff(scandir($this->root . '/elsewhere') ?: [], ['.', '..'])));
+    }
+
+    public function testALinkedFileIsNotWrittenThrough(): void
+    {
+        $this->installed($this->spa(), ['bundle' => 'spa']);
+        mkdir($this->out . '/spa', 0755, true);
+        file_put_contents($this->root . '/target.txt', 'keep');
+        symlink($this->root . '/target.txt', $this->out . '/spa/en.json');
+        $result = $this->dump(['spa']);
+
+        self::assertSame(DumpResult::FAILED, $result->status);
+        self::assertSame('keep', file_get_contents($this->root . '/target.txt'));
+    }
 }
+
