@@ -72,13 +72,23 @@ final class Dumper
         }
 
         $result = new DumpResult(DumpResult::OK);
+        // A link would send the write, or the unchanged check, to wherever it points.
+        if (is_link($out)) {
+            return self::failed($result, 'the output folder is a link; give its real path');
+        }
         foreach ($plan as $name => $files) {
             $folder = $out . '/' . $name;
+            if (is_link($folder)) {
+                return self::failed($result, $name . ' is a link inside the output folder');
+            }
             if (!$this->disk->ensureDir($folder)) {
                 return self::failed($result, 'the folder ' . $folder . ' could not be created');
             }
             foreach ($files as $file => $bytes) {
                 $path = $folder . '/' . $file;
+                if (is_link($path)) {
+                    return self::failed($result, $name . '/' . $file . ' is a link');
+                }
                 if ($this->disk->read($path) === $bytes) {
                     $result->unchanged[] = $name . '/' . $file;
                     continue;

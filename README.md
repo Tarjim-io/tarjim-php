@@ -224,7 +224,8 @@ PHP pages read, so the browser and the server always show the same text.
   bundle's JSON export: an image key gives its URL, an empty value stays empty. Only flat bundles
   can be written; a nested one is refused.
 - **Safe to serve while it runs:** each file is written beside its final name and renamed into
-  place, and a file whose content has not changed is not touched, so its HTTP cache holds.
+  place, and a file whose content has not changed is not touched, so its HTTP cache holds. A link
+  anywhere in the output folder stops the dump: it never writes through one.
 - **A language that leaves the release** keeps its old file, named on standard error; remove it
   yourself if you want it gone.
 - Exit codes: 0 written or unchanged, 1 a file could not be written, 2 bad usage or a bundle that
