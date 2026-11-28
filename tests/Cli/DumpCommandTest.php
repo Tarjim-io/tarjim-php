@@ -15,7 +15,7 @@ final class DumpCommandTest extends CliCase
             ->flat('cb1', 'custom', 'spa', 'en', ['hello' => 'Hello'])
             ->flat('ns2', 'namespace', 'emails', 'en', ['subject' => 'Hi']);
         $this->serve($release);
-        self::assertSame(0, $this->cli(['refresh', '--config={config}']));
+        self::assertSame(0, $this->cli(['refresh', '--config={config}'], ['bundle' => 'spa']));
     }
 
     public function testWritesTheNamedBundlesAndExitsZero(): void

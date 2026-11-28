@@ -6,6 +6,7 @@ namespace Tarjim\Cli;
 
 use Tarjim\Client;
 use Tarjim\Config;
+use Tarjim\Dump\DumpResult;
 use Tarjim\Export\ExportResult;
 use Tarjim\RefreshResult;
 
@@ -20,7 +21,22 @@ final class Application
     private const USAGE = "usage:\n"
         . "  tarjim-php refresh --config=<file> [--wait=<seconds>] [--require-copy]\n"
         . "  tarjim-php status --config=<file>\n"
-        . "  tarjim-php export --config=<file> --project=<id> --bundle=<id> --out=<absolute folder>\n";
+        . "  tarjim-php dump --config=<file> --out=<absolute folder> --bundle=<name> [--bundle=<name>]...\n"
+        . "  tarjim-php export --config=<file> --project=<id> --bundle=<id> --out=<absolute folder>\n"
+        . "  tarjim-php --help\n";
+
+    private const HELP = "\n"
+        . "refresh  installs the release the distribution's stage points at into the config's dir.\n"
+        . "         exit 0 updated, unchanged, not due, busy or unreleased; 1 failed; 2 misconfigured;\n"
+        . "         3 --wait ran out; 4 --require-copy and no usable copy afterwards.\n"
+        . "status   reports the held copy, without calling Tarjim.\n"
+        . "         exit 0 fresh; 1 stale; 2 bad config; 4 nothing held.\n"
+        . "dump     writes the held copy's named flat bundles as <out>/<bundle>/<locale>.json, for\n"
+        . "         browser code. Offline; unchanged files are not rewritten.\n"
+        . "         exit 0 written or unchanged; 1 a file could not be written; 2 bad usage, or a\n"
+        . "         bundle that is not held or not flat; 4 nothing held.\n"
+        . "export   pulls a bundle export from the API into a folder.\n"
+        . "         exit 0 written; 1 failed; 2 bad config or arguments.\n";
 
     /**
      * @param list<string> $argv without the program name
@@ -31,8 +47,16 @@ final class Application
     {
         $command = null;
         try {
+            if (($argv[0] ?? null) === '--help' || ($argv[0] ?? null) === 'help') {
+                fwrite($out, self::USAGE . self::HELP);
+
+                return self::OK;
+            }
             if (($argv[0] ?? null) === 'export') {
                 return $this->export(array_slice($argv, 1), $out, $err);
+            }
+            if (($argv[0] ?? null) === 'dump') {
+                return $this->dump(array_slice($argv, 1), $out, $err);
             }
             $parsed = $this->parse($argv);
             if ($parsed === null) {
@@ -62,8 +86,8 @@ final class Application
 
                 return self::FAILED;
             }
-            if (($argv[0] ?? null) === 'export') {
-                fwrite($err, "tarjim-php: the export failed unexpectedly\n");
+            if (($argv[0] ?? null) === 'export' || ($argv[0] ?? null) === 'dump') {
+                fwrite($err, 'tarjim-php: the ' . $argv[0] . " failed unexpectedly\n");
 
                 return self::FAILED;
             }
@@ -117,6 +141,67 @@ final class Application
         fwrite($err, $result->status . ': ' . $result->message . "\n");
 
         return $result->status === ExportResult::MISCONFIGURED ? self::MISCONFIGURED : self::FAILED;
+    }
+
+    /**
+     * @param list<string> $args the arguments after the command name
+     * @param resource $out
+     * @param resource $err
+     */
+    private function dump(array $args, $out, $err): int
+    {
+        $config = null;
+        $folder = null;
+        $bundles = [];
+        foreach ($args as $arg) {
+            if (preg_match('/^--(config|out|bundle)=(.*)$/s', $arg, $m) !== 1) {
+                return $this->usage($err, 'unknown or malformed argument: ' . (strpos($arg, '=') === false ? $arg : substr($arg, 0, (int) strpos($arg, '='))));
+            }
+            if ($m[1] === 'bundle') {
+                if ($m[2] === '') {
+                    return $this->usage($err, '--bundle needs a bundle name');
+                }
+                $bundles[] = $m[2];
+            } elseif ($m[1] === 'config') {
+                $config = $m[2];
+            } else {
+                $folder = $m[2];
+            }
+        }
+        if ($folder === null || preg_match('#^(/|[A-Za-z]:[\\\\/])#', $folder) !== 1) {
+            return $this->usage($err, '--out must be an absolute path');
+        }
+        if ($config === null || $config === '') {
+            return $this->usage($err, '--config is required');
+        }
+        $loaded = $this->loadConfig($config);
+        if ($loaded === null) {
+            fwrite($err, "tarjim-php: the config file could not be loaded or did not return an array\n");
+
+            return self::MISCONFIGURED;
+        }
+        $loaded['strict'] = false;
+        // Required, not defaulted: the folder is usually public, so a bundle added to the
+        // distribution later must not reach it until someone names it.
+        $result = Client::create($loaded)->dump($folder, $bundles);
+
+        if ($result->status === DumpResult::OK) {
+            foreach ($result->written as $file) {
+                fwrite($out, 'written ' . $file . "\n");
+            }
+            fwrite($out, 'dump: ' . count($result->written) . ' written, ' . count($result->unchanged) . " unchanged\n");
+            foreach ($result->kept as $file) {
+                fwrite($err, 'tarjim-php: ' . $file . " is no longer in the release; left as it was\n");
+            }
+
+            return self::OK;
+        }
+        fwrite($err, 'tarjim-php: ' . $result->message . "\n");
+        if ($result->status === DumpResult::NO_COPY) {
+            return self::NO_COPY;
+        }
+
+        return $result->status === DumpResult::MISCONFIGURED ? self::MISCONFIGURED : self::FAILED;
     }
 
     /** @param resource $err */
