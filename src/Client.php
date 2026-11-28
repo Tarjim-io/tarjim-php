@@ -194,6 +194,17 @@ final class Client
         }
     }
 
+    /**
+     * Writes the held release's named flat bundles as `<out>/<bundle>/<locale>.json` files of
+     * `{key: value}`, for browser code. Reads the local copy only; never throws.
+     *
+     * @param list<string> $bundles
+     */
+    public function dump(string $out, array $bundles): Dump\DumpResult
+    {
+        throw new \LogicException('not implemented');
+    }
+
     public function exports(): Export\Exports
     {
         return new Export\Exports($this->config, function (string $level, string $message): void {

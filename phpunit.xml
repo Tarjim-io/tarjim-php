@@ -27,6 +27,9 @@
         <testsuite name="docs">
             <directory>tests/Docs</directory>
         </testsuite>
+        <testsuite name="dump">
+            <directory>tests/Dump</directory>
+        </testsuite>
         <testsuite name="cli">
             <directory>tests/Cli</directory>
         </testsuite>
