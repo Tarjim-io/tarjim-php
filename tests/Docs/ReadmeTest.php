@@ -91,6 +91,7 @@ final class ReadmeTest extends TestCase
             'Lookups',
             'Errors',
             'Export pulls',
+            'Files for browser code',
             'Moving from `joylab/tarjim-php-client`',
             'Documentation & support',
             'Development',

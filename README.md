@@ -169,6 +169,8 @@ if ($status->stale) {
 - **Failures are logged** through the `logger` you configure: a bad config at `create()` and a
   misconfigured refresh as `error`, a failed refresh as `warning`. Lookups log only a missing
   extension (`ext-dom`, `ext-mbstring`), once per client.
+- **A dump** returns a `DumpResult` with `status` `ok`, `failed`, `misconfigured` or `noCopy` and
+  a `message`; nothing is written when a bundle is not held or not flat.
 - **An export pull** returns an `ExportResult` with `status` `updated`, `failed` or `misconfigured`
   and a `message`; a failed pull leaves the folder as it was.
 
@@ -196,6 +198,41 @@ vendor/bin/tarjim-php export --config=config/tarjim.php --project=12 --bundle=34
 - Options: `timeout` (300 s), `poll` (2 s), `maxBytes`, `adoptExisting`.
 - `tarjim-php export` exits 0 when files were written, 1 when the pull failed, 2 on a bad config or
   bad arguments.
+
+## Files for browser code
+
+Write the held release's flat bundles as one `{key: value}` JSON file per language, for the
+JavaScript on your pages:
+
+```bash
+# after every refresh, in the deploy and in the same cron
+vendor/bin/tarjim-php refresh --config=config/tarjim.php --require-copy
+vendor/bin/tarjim-php dump --config=config/tarjim.php --out=/var/www/myapp/public/i18n --bundle=spa
+```
+
+```php
+$result = $tarjim->dump('/var/www/myapp/public/i18n', ['spa']);   // $result->written, ->unchanged, ->kept
+```
+
+This writes `public/i18n/spa/en.json`, `public/i18n/spa/fr.json`, …, from the same release the
+PHP pages read, so the browser and the server always show the same text.
+
+- **Name every bundle** with `--bundle` (repeatable). There is no default: the folder is usually
+  public, and a bundle added to the distribution later must not appear there until you name it.
+- **Offline:** it reads only the local copy, so it needs no key and never calls Tarjim.
+- **Values as released:** each key's value exactly as the release stores it, the same as a flat
+  bundle's JSON export: an image key gives its URL, an empty value stays empty. Only flat bundles
+  can be written; a nested one is refused.
+- **Safe to serve while it runs:** each file is written beside its final name and renamed into
+  place, and a file whose content has not changed is not touched, so its HTTP cache holds.
+- **A language that leaves the release** keeps its old file, named on standard error; remove it
+  yourself if you want it gone.
+- Exit codes: 0 written or unchanged, 1 a file could not be written, 2 bad usage or a bundle that
+  is not held or not flat, 4 nothing held. `tarjim-php --help` lists them.
+
+**PHP `dump` or the JS SDK?** `dump` suits a server-rendered app with light browser JavaScript
+(jQuery, a few widgets). An app with a real frontend — a bundler, a single-page app — should use
+`@tarjim/browser` or `@tarjim/react`, which read the release themselves.
 
 ## Moving from `joylab/tarjim-php-client`
 

@@ -4,6 +4,18 @@ All notable changes to this package are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/); before `1.0.0` the API may change in any release.
 
+## [0.1.0-alpha.2] - unreleased
+
+### Added
+
+- **`dump`:** `Client::dump()` and `vendor/bin/tarjim-php dump --out=<dir> --bundle=<name>` write the
+  held release's named flat bundles as `<out>/<bundle>/<locale>.json` files of `{key: value}`, for
+  browser code.
+  - It runs offline from the local copy, and every bundle must be named.
+  - Each file is replaced atomically, and unchanged files are left alone.
+  - The file of a language that leaves the release is kept.
+- **`tarjim-php --help`:** lists every command and its exit codes.
+
 ## [0.1.0-alpha.1] - 2026-11-23
 
 The first version.
@@ -32,4 +44,5 @@ The first version.
 - **Tools:** `scripts/staging-check.php` checks a real stage end to end; `scripts/thtml-diff.php`
   lists the released values `tHtml()` would show differently.
 
+[0.1.0-alpha.2]: https://github.com/Tarjim-io/tarjim-php/releases/tag/v0.1.0-alpha.2
 [0.1.0-alpha.1]: https://github.com/Tarjim-io/tarjim-php/releases/tag/v0.1.0-alpha.1
