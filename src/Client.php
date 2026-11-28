@@ -194,6 +194,33 @@ final class Client
         }
     }
 
+    /**
+     * Writes the held release's named flat bundles as `<out>/<bundle>/<locale>.json` files of
+     * `{key: value}`, for browser code. Reads the local copy only; never throws.
+     *
+     * @param list<string> $bundles
+     */
+    public function dump(string $out, array $bundles): Dump\DumpResult
+    {
+        try {
+            $dir = $this->config->get('dir');
+            $disk = $this->config->get('disk');
+            if (!is_string($dir) || !$disk instanceof Disk) {
+                $result = new Dump\DumpResult(Dump\DumpResult::MISCONFIGURED, 'dir must be an absolute path');
+            } else {
+                $names = array_values(array_filter($bundles, 'is_string'));
+                $result = (new Dump\Dumper(new Store($disk, $dir), $disk))->run($out, $names);
+            }
+        } catch (\Throwable $e) {
+            $result = new Dump\DumpResult(Dump\DumpResult::FAILED, 'the dump failed unexpectedly');
+        }
+        if ($result->status !== Dump\DumpResult::OK) {
+            $this->log($result->status === Dump\DumpResult::FAILED ? 'warning' : 'error', $result->message);
+        }
+
+        return $result;
+    }
+
     public function exports(): Export\Exports
     {
         return new Export\Exports($this->config, function (string $level, string $message): void {
