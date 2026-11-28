@@ -48,7 +48,7 @@ final class DumpTest extends LookupCase
 
     public function testWritesOneFlatFilePerLanguageWithValuesAsStored(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $result = $this->dump(['spa']);
 
         self::assertSame(DumpResult::OK, $result->status, $result->message);
@@ -64,7 +64,7 @@ final class DumpTest extends LookupCase
 
     public function testWritesOnlyTheNamedBundles(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $this->dump(['emails']);
 
         self::assertFileExists($this->out . '/emails/en.json');
@@ -73,7 +73,7 @@ final class DumpTest extends LookupCase
 
     public function testSeveralBundlesAtOnce(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $this->dump(['spa', 'emails']);
 
         self::assertFileExists($this->out . '/spa/en.json');
@@ -82,7 +82,7 @@ final class DumpTest extends LookupCase
 
     public function testNeverCallsTarjim(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $this->dump(['spa'], ['key' => null, 'deliveryUrl' => null]);
 
         self::assertSame([], $this->fake->requests);
@@ -91,7 +91,7 @@ final class DumpTest extends LookupCase
 
     public function testAFileThatWouldNotChangeIsNotRewritten(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $this->dump(['spa']);
         touch($this->out . '/spa/en.json', 1000000000);
         clearstatcache();
@@ -108,10 +108,10 @@ final class DumpTest extends LookupCase
 
     public function testANewReleaseRewritesOnlyWhatChanged(): void
     {
-        $this->installed($this->spa('7', 'Hello'));
+        $this->installed($this->spa('7', 'Hello'), ['bundle' => 'spa']);
         $this->dump(['spa']);
         $this->laterBy(61);
-        $this->installed($this->spa('8', 'Hi there'));
+        $this->installed($this->spa('8', 'Hi there'), ['bundle' => 'spa']);
         $result = $this->dump(['spa']);
 
         self::assertSame(['spa/en.json'], $result->written);
@@ -121,7 +121,7 @@ final class DumpTest extends LookupCase
 
     public function testNoTemporaryFileIsLeft(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $this->dump(['spa']);
 
         self::assertSame(['en.json', 'fr.json'], array_values(array_diff(scandir($this->out . '/spa') ?: [], ['.', '..'])));
@@ -129,10 +129,10 @@ final class DumpTest extends LookupCase
 
     public function testAWriteThatFailsLeavesTheOldFile(): void
     {
-        $this->installed($this->spa('7', 'Hello'));
+        $this->installed($this->spa('7', 'Hello'), ['bundle' => 'spa']);
         $this->dump(['spa']);
         $this->laterBy(61);
-        $this->installed($this->spa('8', 'Changed'));
+        $this->installed($this->spa('8', 'Changed'), ['bundle' => 'spa']);
         $disk = new FaultyDisk();
         $disk->failPutsMatching = '#/spa/en\.json$#';
         $result = $this->dump(['spa'], ['disk' => $disk]);
@@ -143,11 +143,11 @@ final class DumpTest extends LookupCase
 
     public function testALanguageNoLongerReleasedKeepsItsFile(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $this->dump(['spa']);
         $this->laterBy(61);
         $only = self::leaves(new ReleaseBuilder('8'), 'cb1', self::FLAT, 'en', ['Page.Title' => ['id' => '1', 'value' => 'Hello']]);
-        $this->installed($only);
+        $this->installed($only, ['bundle' => 'spa']);
         $result = $this->dump(['spa']);
 
         self::assertSame(DumpResult::OK, $result->status);
@@ -158,7 +158,7 @@ final class DumpTest extends LookupCase
 
     public function testNoBundleNamedIsMisconfiguredAndListsTheHeldOnes(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $result = $this->dump([]);
 
         self::assertSame(DumpResult::MISCONFIGURED, $result->status);
@@ -168,7 +168,7 @@ final class DumpTest extends LookupCase
 
     public function testABundleNotHeldWritesNothingAtAll(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $result = $this->dump(['spa', 'missing']);
 
         self::assertSame(DumpResult::MISCONFIGURED, $result->status);
@@ -179,7 +179,7 @@ final class DumpTest extends LookupCase
 
     public function testANestedBundleIsNotSupportedYet(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $result = $this->dump(['app']);
 
         self::assertSame(DumpResult::MISCONFIGURED, $result->status);
@@ -199,7 +199,7 @@ final class DumpTest extends LookupCase
 
     public function testARelativeOutputFolderIsMisconfigured(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $result = $this->client()->dump('public/i18n', ['spa']);
 
         self::assertSame(DumpResult::MISCONFIGURED, $result->status);
@@ -230,7 +230,7 @@ final class DumpTest extends LookupCase
     {
         $release = self::leaves(new ReleaseBuilder('7'), 'cb1', self::FLAT, 'en', ['k' => ['id' => '1', 'value' => 'v']]);
         self::leaves($release, 'cb1', self::FLAT, '../../escape', ['k' => ['id' => '1', 'value' => 'v']]);
-        $this->installed($release);
+        $this->installed($release, ['bundle' => 'spa']);
         $result = $this->dump(['spa']);
 
         self::assertSame(DumpResult::MISCONFIGURED, $result->status);
@@ -239,7 +239,7 @@ final class DumpTest extends LookupCase
 
     public function testFilesGetPlainModes(): void
     {
-        $this->installed($this->spa());
+        $this->installed($this->spa(), ['bundle' => 'spa']);
         $previous = umask(0077);
         try {
             $this->dump(['spa']);
